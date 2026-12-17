@@ -1,0 +1,36 @@
+# Runs the checks from the Makefile on every pull request and on main.
+# No API keys: the suites mock Whisper and the LLMs. Evals that call Jev stay manual.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]  # 3.10 is the documented minimum and what Spaces runs
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: make install PYTHON=python
+      - run: make lint
+      - run: .venv/bin/ruff format --check .
+      - run: make test-all

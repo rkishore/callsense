@@ -54,8 +54,14 @@ def stub_the_cache():
         yield
 
 
-def test_model_is_loaded_once():
-    assert transcription._get_whisper_model("tiny") is transcription._get_whisper_model("tiny")
+def test_model_is_loaded_once(monkeypatch):
+    # A stand-in model: the real one is downloaded, which makes the result depend on the network.
+    monkeypatch.setattr(transcription, "_model", None)
+    monkeypatch.setattr(transcription, "_model_size", None)
+    with mock.patch.object(transcription, "WhisperModel", autospec=True) as whisper:
+        first = transcription._get_whisper_model("tiny")
+        assert transcription._get_whisper_model("tiny") is first
+    whisper.assert_called_once()
 
 
 def _fake_torch(cuda: bool, mps: bool):
